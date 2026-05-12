@@ -1,0 +1,214 @@
+<Window x:Class="ConstructionTimePredictor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Прогнозирование сроков строительства (ML.NET)"
+        Height="720" Width="900"
+        FontFamily="Segoe UI" FontSize="13"
+        Background="#F5F5F5">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="MinWidth" Value="130"/>
+            <Setter Property="Background" Value="#2D6CDF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="4"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="4"/>
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Margin" Value="4,4,4,0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="GroupBox">
+            <Setter Property="Margin" Value="8"/>
+            <Setter Property="Padding" Value="6"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <TabControl Margin="10">
+
+            <!-- ВКЛАДКА 1: Обучение модели -->
+            <TabItem Header="1. Обучение модели">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10">
+
+                        <GroupBox Header="Шаг 1. Набор данных">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" Margin="4">
+                                    Данные берутся из файла &lt;b&gt;Data/construction_projects.csv&lt;/b&gt;.
+                                    Если файла нет, его можно автоматически сгенерировать (1000 синтетических записей).
+                                </TextBlock>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Name="GenerateDataButton" Content="Сгенерировать данные" Click="GenerateDataButton_Click"/>
+                                    <Button Name="OpenDataButton" Content="Открыть CSV" Click="OpenDataButton_Click" Background="#6C757D"/>
+                                    <TextBlock Name="DataStatusText" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               Foreground="#333" FontStyle="Italic"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Шаг 2. Выбор алгоритма и обучение">
+                            <StackPanel>
+                                <Label Content="Алгоритм:"/>
+                                <ComboBox Name="AlgorithmCombo" SelectedIndex="1" Width="300" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="SDCA (стохастический градиент)"  Tag="Sdca"/>
+                                    <ComboBoxItem Content="FastTree (градиентный бустинг)"   Tag="FastTree"/>
+                                    <ComboBoxItem Content="LbfgsPoissonRegression"           Tag="LbfgsPoisson"/>
+                                </ComboBox>
+                                <Button Name="TrainButton" Content="Обучить модель" Click="TrainButton_Click"
+                                        Background="#28A745" HorizontalAlignment="Left" Margin="4,12,4,4"/>
+                                <ProgressBar Name="TrainProgressBar" Height="4" IsIndeterminate="False" Margin="4"
+                                             Visibility="Collapsed"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Шаг 3. Результаты обучения (метрики качества)">
+                            <StackPanel>
+                                <TextBox Name="MetricsTextBox"
+                                         Height="220"
+                                         IsReadOnly="True"
+                                         FontFamily="Consolas"
+                                         FontSize="12"
+                                         VerticalScrollBarVisibility="Auto"
+                                         TextWrapping="Wrap"
+                                         Background="#1E1E1E"
+                                         Foreground="#DCDCDC"
+                                         Padding="10"
+                                         Text="Здесь появятся метрики после обучения модели..."/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Name="SaveModelButton" Content="Сохранить модель" Click="SaveModelButton_Click"
+                                            Background="#17A2B8" IsEnabled="False"/>
+                                    <TextBlock Name="ModelStatusText" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               FontStyle="Italic"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ВКЛАДКА 2: Прогнозирование -->
+            <TabItem Header="2. Прогнозирование">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10">
+
+                        <GroupBox Header="Загрузка модели">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Name="LoadModelButton" Content="Загрузить модель" Click="LoadModelButton_Click"
+                                        Background="#17A2B8"/>
+                                <TextBlock Name="LoadedModelText" VerticalAlignment="Center" Margin="12,0,0,0"
+                                           Foreground="#333" FontStyle="Italic"
+                                           Text="Модель не загружена"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Параметры строительного проекта">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="250"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Label Grid.Row="0" Grid.Column="0" Content="Запланированная длительность (дн.):"/>
+                                <TextBox Grid.Row="0" Grid.Column="1" Name="PlannedDurationBox" Text="180"/>
+
+                                <Label Grid.Row="1" Grid.Column="0" Content="Тип объекта:"/>
+                                <ComboBox Grid.Row="1" Grid.Column="1" Name="ProjectTypeCombo" SelectedIndex="0">
+                                    <ComboBoxItem Content="Жилой"          Tag="Residential"/>
+                                    <ComboBoxItem Content="Коммерческий"   Tag="Commercial"/>
+                                    <ComboBoxItem Content="Промышленный"   Tag="Industrial"/>
+                                </ComboBox>
+
+                                <Label Grid.Row="2" Grid.Column="0" Content="Количество рабочих:"/>
+                                <TextBox Grid.Row="2" Grid.Column="1" Name="WorkersCountBox" Text="50"/>
+
+                                <Label Grid.Row="3" Grid.Column="0" Content="Погодные условия:"/>
+                                <ComboBox Grid.Row="3" Grid.Column="1" Name="WeatherCombo" SelectedIndex="0">
+                                    <ComboBoxItem Content="Солнечно"   Tag="Sunny"/>
+                                    <ComboBoxItem Content="Пасмурно"   Tag="Cloudy"/>
+                                    <ComboBoxItem Content="Дождливо"   Tag="Rainy"/>
+                                    <ComboBoxItem Content="Снежно"     Tag="Snowy"/>
+                                </ComboBox>
+                            </Grid>
+                        </GroupBox>
+
+                        <Button Name="PredictButton" Content="Выполнить прогноз" Click="PredictButton_Click"
+                                Background="#28A745" FontSize="15" Padding="20,10" Margin="12"
+                                HorizontalAlignment="Left" IsEnabled="False"/>
+
+                        <GroupBox Header="Результат прогноза">
+                            <StackPanel>
+                                <TextBlock Name="PredictionResultText"
+                                           FontSize="18" FontWeight="Bold"
+                                           Margin="10" TextWrapping="Wrap"
+                                           Foreground="#2D6CDF"
+                                           Text="Заполните параметры и нажмите «Выполнить прогноз»"/>
+                                <TextBlock Name="PredictionDetailsText"
+                                           FontSize="12" Margin="10"
+                                           Foreground="#555" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ВКЛАДКА 3: О приложении -->
+            <TabItem Header="О приложении">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <TextBlock Margin="20" TextWrapping="Wrap" FontSize="13">
+                        <Bold FontSize="18">Прогнозирование сроков строительства</Bold>
+                        <LineBreak/><LineBreak/>
+                        Лабораторная работа 5. Вариант 3.
+                        <LineBreak/>
+                        Платформа .NET, библиотека <Bold>ML.NET</Bold>, интерфейс WPF, .NET 8.0.
+                        <LineBreak/><LineBreak/>
+                        <Bold>Задача:</Bold> регрессия — прогнозирование фактической длительности строительного проекта
+                        на основе признаков: запланированная длительность, тип объекта, количество рабочих и погодные условия.
+                        <LineBreak/><LineBreak/>
+                        <Bold>Этапы работы модели:</Bold>
+                        <LineBreak/>
+                        1. Загрузка данных из CSV
+                        <LineBreak/>
+                        2. One-Hot Encoding категориальных признаков (тип объекта, погода)
+                        <LineBreak/>
+                        3. Объединение признаков (Concatenate) и нормализация (MinMax)
+                        <LineBreak/>
+                        4. Обучение регрессора (SDCA / FastTree / LbfgsPoisson)
+                        <LineBreak/>
+                        5. Оценка качества: R², RMSE, MAE (+ 5-fold кросс-валидация)
+                        <LineBreak/>
+                        6. Сохранение модели в .zip, загрузка и применение для прогнозов
+                        <LineBreak/><LineBreak/>
+                        <Bold>Интерпретация метрик:</Bold>
+                        <LineBreak/>
+                        • R² ближе к 1 — модель лучше объясняет данные
+                        <LineBreak/>
+                        • RMSE — среднеквадратичная ошибка в днях (чем меньше, тем лучше)
+                        <LineBreak/>
+                        • MAE — средняя абсолютная ошибка в днях
+                    </TextBlock>
+                </ScrollViewer>
+            </TabItem>
+
+        </TabControl>
+    </Grid>
+</Window>
